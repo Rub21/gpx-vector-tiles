@@ -9,6 +9,7 @@ metadata:
   center: [0, 30, 3]
 vector_layers:
   # One layer per transport mode at every zoom. All: this year and the 2 before it.
+  # Tiles stop at zoom 14: above it the map draws the zoom 14 tile bigger.
   walk:
     description: Trace lines under 7 km/h, cut where the direction of travel changes. Lines of many traces on the same place are kept once, with a count
     fields:
@@ -17,7 +18,7 @@ vector_layers:
       n: "1-10. How many traces go through the line (10 = 10 or more), so the style can draw busy roads stronger"
     sql:
     - minzoom: 0
-      maxzoom: 20
+      maxzoom: 14
       extent: 4096
       file: layers/traces-walk.sql.jinja2
   bike:
@@ -28,7 +29,7 @@ vector_layers:
       n: "1-10. How many traces go through the line (10 = 10 or more), so the style can draw busy roads stronger"
     sql:
     - minzoom: 0
-      maxzoom: 20
+      maxzoom: 14
       extent: 4096
       file: layers/traces-bike.sql.jinja2
   vehicle:
@@ -39,7 +40,7 @@ vector_layers:
       n: "1-10. How many traces go through the line (10 = 10 or more), so the style can draw busy roads stronger"
     sql:
     - minzoom: 0
-      maxzoom: 20
+      maxzoom: 14
       extent: 4096
       file: layers/traces-vehicle.sql.jinja2
   plane:
@@ -50,7 +51,7 @@ vector_layers:
       n: "1-10. How many traces go through the line (10 = 10 or more), so the style can draw busy roads stronger"
     sql:
     - minzoom: 0
-      maxzoom: 20
+      maxzoom: 14
       extent: 4096
       file: layers/traces-plane.sql.jinja2
   unknown:
@@ -61,6 +62,6 @@ vector_layers:
       n: "1-10. How many traces go through the line (10 = 10 or more), so the style can draw busy roads stronger"
     sql:
     - minzoom: 0
-      maxzoom: 20
+      maxzoom: 14
       extent: 4096
       file: layers/traces-unknown.sql.jinja2
