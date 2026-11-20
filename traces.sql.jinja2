@@ -36,7 +36,9 @@ WITH edges AS (
   SELECT ST_SnapToGrid(ST_AsMVTGeom(g, {{bbox}}, {{extent}}, {{buffer}}, true), {{grid}}) AS g,
          least(10, greatest(1, round(10 * sqrt(least(1.0, {{limit_m}} / ST_Length(g))))))::int AS fade
   FROM (
-    SELECT (ST_DumpSegments(geom)).geom AS g
+    -- trace_segments has the altitude in Z. Without ST_Force2D the same edge
+    -- from two traces would not be equal, and n would always be 1.
+    SELECT (ST_DumpSegments(ST_Force2D(geom))).geom AS g
     FROM {{table}}
     WHERE {{where}}
   ) s
