@@ -2,11 +2,12 @@
 -- many traces is kept once, with n = how many traces go through it.
 --
 -- One layer per transport mode at every zoom (config.yaml).
--- Only this year and the recent_years before it.
+-- Only this year and the recent_years before it. trace_segments is
+-- partitioned by started_at, so this reads only the partitions of those years.
 {% set recent_years = 2 %}
 -- mode_sql: set by the generated layer files (gen-layers.sh). Alone, walk.
 {% if mode_sql is not defined %}{% set mode_sql = "mode = 1" %}{% endif %}
-{% set where = "geom && " ~ bbox ~ " AND year >= extract(year FROM now())::int - " ~ recent_years ~ " AND " ~ mode_sql %}
+{% set where = "geom && " ~ bbox ~ " AND started_at >= date_trunc('year', now()) - interval '" ~ recent_years ~ " years' AND " ~ mode_sql %}
 -- Simplified copies (gpxtiler import -simplified-zooms 5,8,11,14) up to z12.
 {% set table = "trace_segments_z5" if zoom <= 3 else "trace_segments_z8" if zoom <= 6 else "trace_segments_z11" if zoom <= 9 else "trace_segments_z14" if zoom <= 12 else "trace_segments" %}
 -- Snap grid, in tile units (16 per pixel): 1 px up to z9, half from z10.
