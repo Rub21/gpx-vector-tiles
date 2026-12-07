@@ -29,9 +29,9 @@
 {% if zoom <= 13 %}
 -- The copies are cut at the GPS jumps: nothing to dim, fade 10.
 WITH edges AS (
-  SELECT (ST_DumpSegments(g)).geom AS g, mode, 10 AS fade
+  SELECT (ST_DumpSegments(g)).geom AS g, mode, 10 AS fade, started_at
   FROM (
-    SELECT mode, ST_RemoveRepeatedPoints(ST_SnapToGrid(ST_AsMVTGeom(geom, {{bbox}}, {{extent}}, {{buffer}}, true), {{grid}})) AS g
+    SELECT mode, started_at, ST_RemoveRepeatedPoints(ST_SnapToGrid(ST_AsMVTGeom(geom, {{bbox}}, {{extent}}, {{buffer}}, true), {{grid}})) AS g
     FROM {{table}}
     WHERE {{where}}
   ) clipped
@@ -43,12 +43,12 @@ WITH edges AS (
 -- Edges over 200 times the limit are dropped. Length in meters, before clipping.
 {% set limit_m = 14.9 * (1.5 ** (16 - zoom)) %}
 WITH edges AS (
-  SELECT ST_SnapToGrid(ST_AsMVTGeom(g, {{bbox}}, {{extent}}, {{buffer}}, true), {{grid}}) AS g, mode,
+  SELECT ST_SnapToGrid(ST_AsMVTGeom(g, {{bbox}}, {{extent}}, {{buffer}}, true), {{grid}}) AS g, mode, started_at,
          least(10, greatest(1, round(10 * sqrt(least(1.0, {{limit_m}} / ST_Length(g))))))::int AS fade
   FROM (
     -- trace_segments has the altitude in Z. Without ST_Force2D the same edge
     -- from two traces would not be equal, and n would always be 1.
-    SELECT (ST_DumpSegments(ST_Force2D(geom))).geom AS g, mode
+    SELECT (ST_DumpSegments(ST_Force2D(geom))).geom AS g, mode, started_at
     FROM {{table}}
     WHERE {{where}}
   ) s
@@ -59,7 +59,7 @@ WITH edges AS (
 {% endif %}
 dirs AS (
   -- dir: direction of travel in dir_steps steps. Tile y grows down.
-  SELECT g, mode, fade,
+  SELECT g, mode, fade, started_at,
 {% if dir_steps > 0 %}
          floor((degrees(atan2(ST_Y(ST_StartPoint(g)) - ST_Y(ST_EndPoint(g)),
                               ST_X(ST_EndPoint(g)) - ST_X(ST_StartPoint(g)))) + 360) / {{360 / dir_steps}})::int % {{dir_steps}} * {{32 // dir_steps}} AS dir
@@ -71,8 +71,9 @@ dirs AS (
     AND NOT ST_Equals(ST_StartPoint(g), ST_EndPoint(g))
 ),
 uniq AS (
-  -- One row per edge. n: traces through it, up to 10.
-  SELECT g, mode, dir, fade,
+  -- One row per edge. n: traces through it, up to 10. year: the year of
+  -- the most recent of them.
+  SELECT g, mode, dir, fade, extract(year FROM max(started_at))::int AS year,
 {% if n_steps == 4 %}
          CASE WHEN count(*) >= 10 THEN 10 WHEN count(*) >= 5 THEN 5 WHEN count(*) >= 2 THEN 2 ELSE 1 END AS n
 {% else %}
@@ -83,12 +84,12 @@ uniq AS (
   HAVING count(*) >= CASE WHEN mode = 4 THEN 1 ELSE {{min_n}} END
 )
 {% if dir_steps > 0 %}
-SELECT ST_LineMerge(ST_Collect(g)) AS geom, mode, dir, fade, n
+SELECT ST_LineMerge(ST_Collect(g)) AS geom, mode, dir, fade, n, year
 FROM uniq
-GROUP BY mode, dir, fade, n
+GROUP BY mode, dir, fade, n, year
 {% else %}
 -- The merged lines are long, so they can be simplified: half a pixel.
-SELECT ST_Simplify(ST_LineMerge(ST_Collect(g), true), 8) AS geom, mode, fade, n
+SELECT ST_Simplify(ST_LineMerge(ST_Collect(g), true), 8) AS geom, mode, fade, n, year
 FROM uniq
-GROUP BY mode, fade, n
+GROUP BY mode, fade, n, year
 {% endif %}

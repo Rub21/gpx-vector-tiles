@@ -17,7 +17,7 @@ The low zooms also keep only the edges that several traces go through (`min_n` i
 
 The snap grid is also coarser at the low zooms (1 px up to z9, half a pixel from z10; 2 px made the lines look like a circuit board). With 20 years of traces a z4 tile of Europe went from 1.9 MB to about 270 KB. The low zooms are still slow to make (a few seconds of PostGIS per tile), so they are generated in advance and stored (`tilekiln generate zooms`, see gpx-tiles-stack), like the PNG tiles.
 
-Only this year and the 2 before it are served (`recent_years` at the top of `traces.sql.jinja2`). The tables are partitioned by year, so a tile reads only those partitions.
+Only this year and the 2 before it are served (`recent_years` at the top of `traces.sql.jinja2`). Every line has a `year` attribute, the year of the most recent trace that goes through it, so a style can filter inside these years. The tables are partitioned by year, so a tile reads only those partitions.
 
 ## The layers
 

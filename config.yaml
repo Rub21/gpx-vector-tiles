@@ -17,6 +17,7 @@ vector_layers:
       dir: "Direction of travel, 0-31 in steps of 11.25 degrees: 0 = east, 8 = north, 16 = west, 24 = south. Not set when dir_steps is 0"
       fade: "1-10. Long edges (GPS jumps) get a low value, so the style can dim them"
       n: "1-10. How many traces go through the line (10 = 10 or more), so the style can draw busy roads stronger"
+      year: "Year of the most recent trace that goes through the line, so the style can filter by year"
     sql:
     - minzoom: 0
       maxzoom: 14
