@@ -31,7 +31,17 @@ The tile does not say which trace a line is from. Many traces follow the same ro
 | `fade` | 1 to 10. Long edges (GPS jumps) get a low value, so the style can dim them |
 | `n` | 1 to 10. How many traces go through the line (10 = 10 or more), so the style can draw busy roads stronger |
 
-Zooms 0 to 13 read the simplified copies `trace_segments_z5`, `_z8`, `_z11` and `_z14` (made by `gpxtiler import -simplified-zooms 5,8,11,14`). A tile reads the copy of its zoom, or the next one above, like the PNG tiles: z0 to z5 read `_z5`, z6 to z8 `_z8`, z9 to z11 `_z11`, z12 and z13 `_z14`. Zoom 14 reads `trace_segments`.
+`gpxtiler import` keeps the full lines and four simplified copies (`-simplified-zooms 5,8,11,14`, the default). A tile reads the copy of its zoom, or the next one above, like the PNG tiles:
+
+| Tile zoom | Table | Detail |
+|---|---|---|
+| z0 to z5 | `trace_segments_z5` | simplified to 1 pixel of z5 (about 4.9 km) |
+| z6 to z8 | `trace_segments_z8` | simplified to 1 pixel of z8 (about 610 m) |
+| z9 to z11 | `trace_segments_z11` | simplified to 1 pixel of z11 (about 76 m) |
+| z12, z13 | `trace_segments_z14` | simplified to 1 pixel of z14 (about 9.5 m) |
+| z14 | `trace_segments` | full lines |
+
+Zoom 14 is the last zoom and the map draws it bigger up to z20, so it reads the full lines.
 
 ## Run
 
