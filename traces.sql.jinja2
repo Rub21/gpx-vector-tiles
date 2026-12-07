@@ -15,16 +15,18 @@
 -- How many values n has: 10 (1 to 10) or 4 (1, 2, 5 and 10).
 {% set n_steps = 10 %}
 {% set where = "geom && " ~ bbox ~ " AND started_at >= date_trunc('year', now()) - interval '" ~ recent_years ~ " years'" %}
--- Simplified copies (gpxtiler import -simplified-zooms 5,8,11,14) up to z12.
-{% set table = "trace_segments_z5" if zoom <= 3 else "trace_segments_z8" if zoom <= 6 else "trace_segments_z11" if zoom <= 9 else "trace_segments_z14" if zoom <= 12 else "trace_segments" %}
+-- Simplified copies (gpxtiler import -simplified-zooms 5,8,11,14). A tile
+-- reads the copy of its zoom, or the next one above, like the PNG tiles.
+-- z14 is the last zoom and the map draws it bigger up to z20, so it reads
+-- the full lines.
+{% set table = "trace_segments_z5" if zoom <= 5 else "trace_segments_z8" if zoom <= 8 else "trace_segments_z11" if zoom <= 11 else "trace_segments_z14" if zoom <= 13 else "trace_segments" %}
 -- Snap grid, in tile units (16 per pixel): 1 px up to z9, half from z10.
--- z14 is the last zoom and the map draws it bigger up to z20, so it keeps
--- a fine grid: 2 units, about 1.2 m at the equator.
+-- z14 keeps a fine grid: 2 units, about 1.2 m at the equator.
 {% set grid = 16 if zoom <= 9 else 8 if zoom <= 13 else 2 %}
 -- Low zooms keep only edges with min_n traces or more. Not for plane
 -- (mode 4): a flight is one trace.
 {% set min_n = 3 if zoom <= 4 else 2 if zoom <= 6 else 1 %}
-{% if zoom <= 12 %}
+{% if zoom <= 13 %}
 -- The copies are cut at the GPS jumps: nothing to dim, fade 10.
 WITH edges AS (
   SELECT (ST_DumpSegments(g)).geom AS g, mode, 10 AS fade
@@ -85,7 +87,8 @@ SELECT ST_LineMerge(ST_Collect(g)) AS geom, mode, dir, fade, n
 FROM uniq
 GROUP BY mode, dir, fade, n
 {% else %}
-SELECT ST_LineMerge(ST_Collect(g), true) AS geom, mode, fade, n
+-- The merged lines are long, so they can be simplified: half a pixel.
+SELECT ST_Simplify(ST_LineMerge(ST_Collect(g), true), 8) AS geom, mode, fade, n
 FROM uniq
 GROUP BY mode, fade, n
 {% endif %}
