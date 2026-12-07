@@ -8,60 +8,17 @@ metadata:
   bounds: [-180, -85.05112877980659, 180, 85.0511287798066]
   center: [0, 30, 3]
 vector_layers:
-  # One layer per transport mode at every zoom. All: this year and the 2 before it.
+  # One layer for all the transport modes. This year and the 2 before it.
   # Tiles stop at zoom 14: above it the map draws the zoom 14 tile bigger.
-  walk:
-    description: Trace lines under 7 km/h, cut where the direction of travel changes. Lines of many traces on the same place are kept once, with a count
+  traces:
+    description: Trace lines, cut where the direction of travel changes. Lines of many traces on the same place are kept once, with a count
     fields:
-      dir: "Direction of travel in 32 steps of 11.25 degrees: 0 = east, 8 = north, 16 = west, 24 = south"
+      mode: "Transport mode from the speed: 0 = unknown (not enough timed points), 1 = walk (under 7 km/h), 2 = bike (7 to 30 km/h), 3 = vehicle (30 to 250 km/h), 4 = plane (over 250 km/h)"
+      dir: "Direction of travel, 0-31 in steps of 11.25 degrees: 0 = east, 8 = north, 16 = west, 24 = south. Not set when dir_steps is 0"
       fade: "1-10. Long edges (GPS jumps) get a low value, so the style can dim them"
       n: "1-10. How many traces go through the line (10 = 10 or more), so the style can draw busy roads stronger"
     sql:
     - minzoom: 0
       maxzoom: 14
       extent: 4096
-      file: layers/traces-walk.sql.jinja2
-  bike:
-    description: Trace lines between 7 and 30 km/h. Same fields as walk
-    fields:
-      dir: "Direction of travel in 32 steps of 11.25 degrees: 0 = east, 8 = north, 16 = west, 24 = south"
-      fade: "1-10. Long edges (GPS jumps) get a low value, so the style can dim them"
-      n: "1-10. How many traces go through the line (10 = 10 or more), so the style can draw busy roads stronger"
-    sql:
-    - minzoom: 0
-      maxzoom: 14
-      extent: 4096
-      file: layers/traces-bike.sql.jinja2
-  vehicle:
-    description: Trace lines between 30 and 250 km/h (cars, buses, trains). Same fields as walk
-    fields:
-      dir: "Direction of travel in 32 steps of 11.25 degrees: 0 = east, 8 = north, 16 = west, 24 = south"
-      fade: "1-10. Long edges (GPS jumps) get a low value, so the style can dim them"
-      n: "1-10. How many traces go through the line (10 = 10 or more), so the style can draw busy roads stronger"
-    sql:
-    - minzoom: 0
-      maxzoom: 14
-      extent: 4096
-      file: layers/traces-vehicle.sql.jinja2
-  plane:
-    description: Trace lines over 250 km/h. Same fields as walk
-    fields:
-      dir: "Direction of travel in 32 steps of 11.25 degrees: 0 = east, 8 = north, 16 = west, 24 = south"
-      fade: "1-10. Long edges (GPS jumps) get a low value, so the style can dim them"
-      n: "1-10. How many traces go through the line (10 = 10 or more), so the style can draw busy roads stronger"
-    sql:
-    - minzoom: 0
-      maxzoom: 14
-      extent: 4096
-      file: layers/traces-plane.sql.jinja2
-  unknown:
-    description: Trace lines without enough timed points for a speed. Same fields as walk
-    fields:
-      dir: "Direction of travel in 32 steps of 11.25 degrees: 0 = east, 8 = north, 16 = west, 24 = south"
-      fade: "1-10. Long edges (GPS jumps) get a low value, so the style can dim them"
-      n: "1-10. How many traces go through the line (10 = 10 or more), so the style can draw busy roads stronger"
-    sql:
-    - minzoom: 0
-      maxzoom: 14
-      extent: 4096
-      file: layers/traces-unknown.sql.jinja2
+      file: traces.sql.jinja2

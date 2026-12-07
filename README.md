@@ -2,16 +2,16 @@
 
 Tilekiln config for the OpenStreetMap GPS traces as vector tiles (MVT), read from the PostGIS tables that [gpxtiler](https://github.com/Rub21/gpxtiler) fills. It has the same role as [spirit](https://github.com/pnorman/spirit) for vector.openstreetmap.org.
 
-- `config.yaml`: the tileset `gps`, one layer per transport mode at every zoom (`walk`, `bike`, `vehicle`, `plane`, `unknown`).
-- `traces.sql.jinja2`: the SQL of the layers. It is the only place to edit.
-- `gen-layers.sh`: writes the files in `layers/` from `traces.sql.jinja2`.
-- `layers/`: generated, do not edit.
+- `config.yaml`: the tileset `gps`, with one layer `traces` at every zoom.
+- `traces.sql.jinja2`: the SQL of the layer.
 
-## Layers per mode
+## One layer
 
-Tilekiln renders each layer file alone, with no include and no variables from `config.yaml`. So `gen-layers.sh` copies `traces.sql.jinja2` once per layer into `layers/traces-<name>.sql.jinja2` and sets the mode condition on the first line. Run `./gen-layers.sh` after every change to `traces.sql.jinja2` and commit `layers/`.
+All the transport modes are in the layer `traces`, with the attribute `mode`: 0 unknown, 1 walk, 2 bike, 3 vehicle, 4 plane. A client shows or hides a mode with a filter on `mode`. Planes are long straight lines across the map, the first thing a style hides at the low zooms.
 
-Every tile has the five layers, at every zoom, so a client can show or hide each mode with the same style everywhere. Planes are long straight lines across the map, the first thing a style hides at the low zooms.
+`dir_steps` at the top of `traces.sql.jinja2` sets how many directions `dir` has (32, 16, 8 or 4). The lines are cut where `dir` changes, so fewer steps make fewer pieces and a smaller tile. `dir` stays in the 0-31 scale, so the style does not change.
+
+With `dir_steps = 0` there is no `dir`: the lines are merged along the direction of travel and the order of the points gives the direction, so the style can draw arrows. This needs GEOS 3.11 or newer. `n_steps = 4` keeps only four values of `n` (1, 2, 5, 10).
 
 The low zooms also keep only the edges that several traces go through (`min_n` in the template: 3 traces up to z4, 2 up to z6, every edge from z7; not for plane, a flight is one trace). A busy road shows from far away, a lone trace shows when you zoom in, like the brightness of the PNG tiles. A z4 tile of Europe went from 239 KB to 127 KB.
 
