@@ -20,12 +20,11 @@
 -- z14 is the last zoom and the map draws it bigger up to z20, so it reads
 -- the full lines.
 {% set table = "trace_segments_z5" if zoom <= 5 else "trace_segments_z8" if zoom <= 8 else "trace_segments_z11" if zoom <= 11 else "trace_segments_z14" if zoom <= 13 else "trace_segments" %}
--- Snap grid, in tile units (16 per pixel): 1 px up to z9, half from z10.
--- z14 keeps a fine grid: 2 units, about 1.2 m at the equator.
-{% set grid = 16 if zoom <= 9 else 8 if zoom <= 13 else 2 %}
--- Low zooms keep only edges with min_n traces or more. Not for plane
--- (mode 4): a flight is one trace.
-{% set min_n = 3 if zoom <= 4 else 2 if zoom <= 6 else 1 %}
+-- Snap grid, in tile units (16 per pixel): 2 px up to z4, 1 px up to z9,
+-- half from z10. With 2 px more traces fall on the same edge, and the
+-- tiles of z0 to z4 are half the size. z14 keeps a fine grid: 2 units,
+-- about 1.2 m at the equator.
+{% set grid = 32 if zoom <= 4 else 16 if zoom <= 9 else 8 if zoom <= 13 else 2 %}
 {% if zoom <= 13 %}
 -- The copies are cut at the GPS jumps: nothing to dim, fade 10.
 WITH edges AS (
@@ -81,7 +80,6 @@ uniq AS (
 {% endif %}
   FROM dirs
   GROUP BY g, mode, dir, fade
-  HAVING count(*) >= CASE WHEN mode = 4 THEN 1 ELSE {{min_n}} END
 )
 {% if dir_steps > 0 %}
 SELECT ST_LineMerge(ST_Collect(g)) AS geom, mode, dir, fade, n, date

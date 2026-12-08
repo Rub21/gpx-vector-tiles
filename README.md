@@ -13,9 +13,7 @@ All the transport modes are in the layer `traces`, with the attribute `mode`: 0 
 
 With `dir_steps = 0` there is no `dir`: the lines are merged along the direction of travel and the order of the points gives the direction, so the style can draw arrows. This needs GEOS 3.11 or newer. The merged lines are also simplified (half a pixel): a z14 tile of Berlin went from 81 KB to 20 KB. `n_steps = 4` keeps only four values of `n` (1, 2, 5, 10).
 
-The low zooms also keep only the edges that several traces go through (`min_n` in the template: 3 traces up to z4, 2 up to z6, every edge from z7; not for plane, a flight is one trace). A busy road shows from far away, a lone trace shows when you zoom in, like the brightness of the PNG tiles. A z4 tile of Europe went from 239 KB to 127 KB.
-
-The snap grid is also coarser at the low zooms (1 px up to z9, half a pixel from z10; 2 px made the lines look like a circuit board). With 20 years of traces a z4 tile of Europe went from 1.9 MB to about 270 KB. The low zooms are still slow to make (a few seconds of PostGIS per tile), so they are generated in advance and stored (`tilekiln generate zooms`, see gpx-tiles-stack), like the PNG tiles.
+The snap grid is coarser at the low zooms: 2 px up to z4, 1 px up to z9, half a pixel from z10. Every line is kept at every zoom. With one year per tileset, few edges have several traces, and keeping only those left loose pieces at the low zooms. With the 2 px grid a z3 tile of Europe for 2012 is about 100 KB, with 1 px it was 184 KB. The low zooms are still slow to make (a few seconds of PostGIS per tile), so they are generated in advance and stored (`tilekiln generate zooms`, see gpx-tiles-stack), like the PNG tiles.
 
 A tileset has the traces of one year: `year` at the top of `traces.sql.jinja2`, and the id `gps-<year>` in `config.yaml`. To serve more years, there is one tileset per year, each with its copy of the two files. A map loads the years it wants, for example the last three. The tables are partitioned by year, so a tile reads only the partition of its year.
 
