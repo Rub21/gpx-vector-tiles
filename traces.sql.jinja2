@@ -3,9 +3,9 @@
 --
 -- One layer for all the transport modes, with the mode as an attribute:
 -- 0 unknown, 1 walk, 2 bike, 3 vehicle, 4 plane.
--- Only this year and the recent_years before it. trace_segments is
--- partitioned by started_at, so this reads only the partitions of those years.
-{% set recent_years = 2 %}
+-- A tileset has the traces of one year. trace_segments is partitioned by
+-- started_at, so this reads only the partition of that year.
+{% set year = 2026 %}
 -- How many directions dir has: 32, 16, 8 or 4. Fewer steps cut the lines
 -- in fewer pieces, so the tile is smaller. dir stays in the 0-31 scale.
 -- 0: no dir. The lines are merged along the direction of travel, so the
@@ -14,24 +14,23 @@
 {% set dir_steps = 32 %}
 -- How many values n has: 10 (1 to 10) or 4 (1, 2, 5 and 10).
 {% set n_steps = 10 %}
-{% set where = "geom && " ~ bbox ~ " AND started_at >= date_trunc('year', now()) - interval '" ~ recent_years ~ " years'" %}
+{% set where = "geom && " ~ bbox ~ " AND started_at >= '" ~ year ~ "-01-01 00:00:00+00' AND started_at < '" ~ (year + 1) ~ "-01-01 00:00:00+00'" %}
 -- Simplified copies (gpxtiler import -simplified-zooms 5,8,11,14). A tile
 -- reads the copy of its zoom, or the next one above, like the PNG tiles.
 -- z14 is the last zoom and the map draws it bigger up to z20, so it reads
 -- the full lines.
 {% set table = "trace_segments_z5" if zoom <= 5 else "trace_segments_z8" if zoom <= 8 else "trace_segments_z11" if zoom <= 11 else "trace_segments_z14" if zoom <= 13 else "trace_segments" %}
--- Snap grid, in tile units (16 per pixel): 1 px up to z9, half from z10.
--- z14 keeps a fine grid: 2 units, about 1.2 m at the equator.
-{% set grid = 16 if zoom <= 9 else 8 if zoom <= 13 else 2 %}
--- Low zooms keep only edges with min_n traces or more. Not for plane
--- (mode 4): a flight is one trace.
-{% set min_n = 3 if zoom <= 4 else 2 if zoom <= 6 else 1 %}
+-- Snap grid, in tile units (16 per pixel): 2 px up to z4, 1 px up to z9,
+-- half from z10. With 2 px more traces fall on the same edge, and the
+-- tiles of z0 to z4 are half the size. z14 keeps a fine grid: 2 units,
+-- about 1.2 m at the equator.
+{% set grid = 32 if zoom <= 4 else 16 if zoom <= 9 else 8 if zoom <= 13 else 2 %}
 {% if zoom <= 13 %}
 -- The copies are cut at the GPS jumps: nothing to dim, fade 10.
 WITH edges AS (
-  SELECT (ST_DumpSegments(g)).geom AS g, mode, 10 AS fade
+  SELECT (ST_DumpSegments(g)).geom AS g, mode, 10 AS fade, started_at
   FROM (
-    SELECT mode, ST_RemoveRepeatedPoints(ST_SnapToGrid(ST_AsMVTGeom(geom, {{bbox}}, {{extent}}, {{buffer}}, true), {{grid}})) AS g
+    SELECT mode, started_at, ST_RemoveRepeatedPoints(ST_SnapToGrid(ST_AsMVTGeom(geom, {{bbox}}, {{extent}}, {{buffer}}, true), {{grid}})) AS g
     FROM {{table}}
     WHERE {{where}}
   ) clipped
@@ -43,12 +42,12 @@ WITH edges AS (
 -- Edges over 200 times the limit are dropped. Length in meters, before clipping.
 {% set limit_m = 14.9 * (1.5 ** (16 - zoom)) %}
 WITH edges AS (
-  SELECT ST_SnapToGrid(ST_AsMVTGeom(g, {{bbox}}, {{extent}}, {{buffer}}, true), {{grid}}) AS g, mode,
+  SELECT ST_SnapToGrid(ST_AsMVTGeom(g, {{bbox}}, {{extent}}, {{buffer}}, true), {{grid}}) AS g, mode, started_at,
          least(10, greatest(1, round(10 * sqrt(least(1.0, {{limit_m}} / ST_Length(g))))))::int AS fade
   FROM (
     -- trace_segments has the altitude in Z. Without ST_Force2D the same edge
     -- from two traces would not be equal, and n would always be 1.
-    SELECT (ST_DumpSegments(ST_Force2D(geom))).geom AS g, mode
+    SELECT (ST_DumpSegments(ST_Force2D(geom))).geom AS g, mode, started_at
     FROM {{table}}
     WHERE {{where}}
   ) s
@@ -59,7 +58,7 @@ WITH edges AS (
 {% endif %}
 dirs AS (
   -- dir: direction of travel in dir_steps steps. Tile y grows down.
-  SELECT g, mode, fade,
+  SELECT g, mode, fade, started_at,
 {% if dir_steps > 0 %}
          floor((degrees(atan2(ST_Y(ST_StartPoint(g)) - ST_Y(ST_EndPoint(g)),
                               ST_X(ST_EndPoint(g)) - ST_X(ST_StartPoint(g)))) + 360) / {{360 / dir_steps}})::int % {{dir_steps}} * {{32 // dir_steps}} AS dir
@@ -71,8 +70,9 @@ dirs AS (
     AND NOT ST_Equals(ST_StartPoint(g), ST_EndPoint(g))
 ),
 uniq AS (
-  -- One row per edge. n: traces through it, up to 10.
-  SELECT g, mode, dir, fade,
+  -- One row per edge. n: traces through it, up to 10. date: the day of the
+  -- most recent of them, as 20240131.
+  SELECT g, mode, dir, fade, to_char(max(started_at) AT TIME ZONE 'UTC', 'YYYYMMDD')::int AS date,
 {% if n_steps == 4 %}
          CASE WHEN count(*) >= 10 THEN 10 WHEN count(*) >= 5 THEN 5 WHEN count(*) >= 2 THEN 2 ELSE 1 END AS n
 {% else %}
@@ -80,15 +80,14 @@ uniq AS (
 {% endif %}
   FROM dirs
   GROUP BY g, mode, dir, fade
-  HAVING count(*) >= CASE WHEN mode = 4 THEN 1 ELSE {{min_n}} END
 )
 {% if dir_steps > 0 %}
-SELECT ST_LineMerge(ST_Collect(g)) AS geom, mode, dir, fade, n
+SELECT ST_LineMerge(ST_Collect(g)) AS geom, mode, dir, fade, n, date
 FROM uniq
-GROUP BY mode, dir, fade, n
+GROUP BY mode, dir, fade, n, date
 {% else %}
 -- The merged lines are long, so they can be simplified: half a pixel.
-SELECT ST_Simplify(ST_LineMerge(ST_Collect(g), true), 8) AS geom, mode, fade, n
+SELECT ST_Simplify(ST_LineMerge(ST_Collect(g), true), 8) AS geom, mode, fade, n, date
 FROM uniq
-GROUP BY mode, fade, n
+GROUP BY mode, fade, n, date
 {% endif %}
