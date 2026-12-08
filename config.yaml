@@ -1,14 +1,16 @@
-# Tilekiln config for the GPS traces vector tiles.
+# Tilekiln config for the GPS traces vector tiles. A tileset has the traces
+# of one year: the id here and "year" in traces.sql.jinja2 go together. To
+# serve another year, copy both files and change the two values.
 # https://github.com/pnorman/tilekiln/blob/main/CONFIGURATION.md
 metadata:
-  id: gps
-  name: OpenStreetMap GPS traces
+  id: gps-2026
+  name: OpenStreetMap GPS traces of one year
   description: GPS traces uploaded to openstreetmap.org, as lines with their direction of travel
   attribution: "&copy; OpenStreetMap contributors"
   bounds: [-180, -85.05112877980659, 180, 85.0511287798066]
   center: [0, 30, 3]
 vector_layers:
-  # One layer for all the transport modes. This year and the 2 before it.
+  # One layer for all the transport modes.
   # Tiles stop at zoom 14: above it the map draws the zoom 14 tile bigger.
   traces:
     description: Trace lines, cut where the direction of travel changes. Lines of many traces on the same place are kept once, with a count
@@ -17,7 +19,7 @@ vector_layers:
       dir: "Direction of travel, 0-31 in steps of 11.25 degrees: 0 = east, 8 = north, 16 = west, 24 = south. Not set when dir_steps is 0"
       fade: "1-10. Long edges (GPS jumps) get a low value, so the style can dim them"
       n: "1-10. How many traces go through the line (10 = 10 or more), so the style can draw busy roads stronger"
-      date: "Date of the most recent trace that goes through the line, as a number like 20240131 (UTC), so the style can show the lines since a date. In the tileset of the recent years it is the first day of the month; in the tilesets of one year it is the day"
+      date: "Day of the most recent trace that goes through the line, as a number like 20240131 (UTC), so the style can show the lines since a date"
     sql:
     - minzoom: 0
       maxzoom: 14

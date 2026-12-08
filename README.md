@@ -2,7 +2,7 @@
 
 Tilekiln config for the OpenStreetMap GPS traces as vector tiles (MVT), read from the PostGIS tables that [gpxtiler](https://github.com/Rub21/gpxtiler) fills. It has the same role as [spirit](https://github.com/pnorman/spirit) for vector.openstreetmap.org.
 
-- `config.yaml`: the tileset `gps`, with one layer `traces` at every zoom.
+- `config.yaml`: the tileset of one year (`gps-2026`), with one layer `traces` at every zoom.
 - `traces.sql.jinja2`: the SQL of the layer.
 
 ## One layer
@@ -17,7 +17,9 @@ The low zooms also keep only the edges that several traces go through (`min_n` i
 
 The snap grid is also coarser at the low zooms (1 px up to z9, half a pixel from z10; 2 px made the lines look like a circuit board). With 20 years of traces a z4 tile of Europe went from 1.9 MB to about 270 KB. The low zooms are still slow to make (a few seconds of PostGIS per tile), so they are generated in advance and stored (`tilekiln generate zooms`, see gpx-tiles-stack), like the PNG tiles.
 
-Only this year and the 2 before it are served (`recent_years` at the top of `traces.sql.jinja2`). Every line has a `date` attribute, the date of the most recent trace that goes through it, as a number like `20240131`. A style can show the lines since a date with `date >= 20240101`. A filter for one day or a range is not exact: a line with traces on two days has only the last date. With the recent years `date` is the first day of the month, because with the day the lines of 3 years merge much less. For a tileset of one year, `only_year` (for example 2019) takes the place of the recent years, and `date` has the day. The tables are partitioned by year, so a tile reads only those partitions.
+A tileset has the traces of one year: `year` at the top of `traces.sql.jinja2`, and the id `gps-<year>` in `config.yaml`. To serve more years, there is one tileset per year, each with its copy of the two files. A map loads the years it wants, for example the last three. The tables are partitioned by year, so a tile reads only the partition of its year.
+
+Every line has a `date` attribute, the day of the most recent trace that goes through it, as a number like `20240131`. A style can show the lines since a date with `date >= 20240101`. A filter for one day or a range is not exact: a line with traces on two days has only the last date.
 
 ## The layers
 
