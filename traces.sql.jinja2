@@ -6,10 +6,9 @@
 -- Only this year and the recent_years before it. trace_segments is
 -- partitioned by started_at, so this reads only the partitions of those years.
 {% set recent_years = 2 %}
--- A tileset of older traces has a fixed block of years: first_year to
--- last_year, both included. 0: the recent years above.
-{% set first_year = 0 %}
-{% set last_year = 0 %}
+-- A tileset of one year has only the traces of that year, for example
+-- 2019. 0: the recent years above.
+{% set only_year = 0 %}
 -- How many directions dir has: 32, 16, 8 or 4. Fewer steps cut the lines
 -- in fewer pieces, so the tile is smaller. dir stays in the 0-31 scale.
 -- 0: no dir. The lines are merged along the direction of travel, so the
@@ -18,8 +17,8 @@
 {% set dir_steps = 32 %}
 -- How many values n has: 10 (1 to 10) or 4 (1, 2, 5 and 10).
 {% set n_steps = 10 %}
-{% if first_year %}
-{% set where = "geom && " ~ bbox ~ " AND started_at >= '" ~ first_year ~ "-01-01 00:00:00+00' AND started_at < '" ~ (last_year + 1) ~ "-01-01 00:00:00+00'" %}
+{% if only_year %}
+{% set where = "geom && " ~ bbox ~ " AND started_at >= '" ~ only_year ~ "-01-01 00:00:00+00' AND started_at < '" ~ (only_year + 1) ~ "-01-01 00:00:00+00'" %}
 {% else %}
 {% set where = "geom && " ~ bbox ~ " AND started_at >= date_trunc('year', now()) - interval '" ~ recent_years ~ " years'" %}
 {% endif %}
@@ -79,9 +78,15 @@ dirs AS (
     AND NOT ST_Equals(ST_StartPoint(g), ST_EndPoint(g))
 ),
 uniq AS (
-  -- One row per edge. n: traces through it, up to 10. year: the year of
-  -- the most recent of them.
-  SELECT g, mode, dir, fade, extract(year FROM max(started_at))::int AS year,
+  -- One row per edge. n: traces through it, up to 10. date: the day of the
+  -- most recent of them, as 20240131. With the recent years it is the first
+  -- day of the month: with the day, the lines of 3 years merge much less.
+  SELECT g, mode, dir, fade,
+{% if only_year %}
+         to_char(max(started_at) AT TIME ZONE 'UTC', 'YYYYMMDD')::int AS date,
+{% else %}
+         to_char(date_trunc('month', max(started_at) AT TIME ZONE 'UTC'), 'YYYYMMDD')::int AS date,
+{% endif %}
 {% if n_steps == 4 %}
          CASE WHEN count(*) >= 10 THEN 10 WHEN count(*) >= 5 THEN 5 WHEN count(*) >= 2 THEN 2 ELSE 1 END AS n
 {% else %}
@@ -92,12 +97,12 @@ uniq AS (
   HAVING count(*) >= CASE WHEN mode = 4 THEN 1 ELSE {{min_n}} END
 )
 {% if dir_steps > 0 %}
-SELECT ST_LineMerge(ST_Collect(g)) AS geom, mode, dir, fade, n, year
+SELECT ST_LineMerge(ST_Collect(g)) AS geom, mode, dir, fade, n, date
 FROM uniq
-GROUP BY mode, dir, fade, n, year
+GROUP BY mode, dir, fade, n, date
 {% else %}
 -- The merged lines are long, so they can be simplified: half a pixel.
-SELECT ST_Simplify(ST_LineMerge(ST_Collect(g), true), 8) AS geom, mode, fade, n, year
+SELECT ST_Simplify(ST_LineMerge(ST_Collect(g), true), 8) AS geom, mode, fade, n, date
 FROM uniq
-GROUP BY mode, fade, n, year
+GROUP BY mode, fade, n, date
 {% endif %}
